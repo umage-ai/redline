@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { promises as fs, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detect, GUIDE, initRepo } from '../../src/init.ts';
+import { detect, GUIDE, importsAgentsMd, initRepo, section } from '../../src/init.ts';
 
 const skill = '---\nname: redline\n---\n# test skill\n';
 const repo = () => fs.mkdtemp(path.join(os.tmpdir(), 'redline-init-'));
@@ -48,8 +48,9 @@ test('init: re-running refreshes the skill and adds each section once', async ()
   await initRepo(root, { skill, harnesses: ['claude'], createMissing: true });
   const log = await initRepo(root, { skill: skill + 'v2\n', harnesses: ['claude'], createMissing: true });
   await fs.appendFile(path.join(root, 'CLAUDE.md'), '\nMore notes.\n');
-  await initRepo(root, { skill: skill + 'v2\n', harnesses: ['claude'], createMissing: true });   // an existing CLAUDE.md gets the section, once
-  for (const f of ['AGENTS.md', 'CLAUDE.md']) assert.equal((await read(root, f)).split('## UI feedback (Redline)').length, 2, f);
+  await initRepo(root, { skill: skill + 'v2\n', harnesses: ['claude'], createMissing: true });   // CLAUDE.md still imports AGENTS.md: no section of its own
+  assert.equal((await read(root, 'AGENTS.md')).split('## UI feedback (Redline)').length, 2);
+  assert.equal(await read(root, 'CLAUDE.md'), '# Project notes\n\n@AGENTS.md\n\nMore notes.\n');
   assert.equal((await read(root, '.gitignore')).match(/\.redline\//g)?.length, 1);
   assert.match(await read(root, '.gitignore'), /^node_modules\n/);
   assert.equal(await read(root, GUIDE), skill + 'v2\n');
@@ -66,4 +67,44 @@ test('init: a dry run lists the changes and writes nothing', async () => {
   }
   assert.equal(await read(root, 'CLAUDE.md'), '# App\n');
   assert.ok(log.some(l => l === '✓ CLAUDE.md: added the Redline section'));
+});
+
+test('init: a CLAUDE.md that imports AGENTS.md gets no section of its own, on every run', async () => {
+  for (const line of ['@AGENTS.md', '@./AGENTS.md', 'See @AGENTS.md for the rest.']) {
+    const root = await repo();
+    await fs.writeFile(path.join(root, 'CLAUDE.md'), `# App\n\n${line}\n`);
+    const log = await initRepo(root, { skill });
+    await initRepo(root, { skill });
+    assert.equal(await read(root, 'CLAUDE.md'), `# App\n\n${line}\n`, line);
+    assert.equal((await read(root, 'AGENTS.md')).split('## UI feedback (Redline)').length, 2, line);
+    assert.equal(await read(root, '.claude/skills/redline/SKILL.md'), skill, line);
+    assert.ok(log.includes('· CLAUDE.md imports AGENTS.md, which has the Redline section'), line);
+  }
+});
+
+test('init: an import inside code, or of another file, is not an import of AGENTS.md', () => {
+  assert.equal(importsAgentsMd('# App\n\n@AGENTS.md\n'), true);
+  assert.equal(importsAgentsMd('Write `@AGENTS.md` to import it.\n'), false);
+  assert.equal(importsAgentsMd('```md\n@AGENTS.md\n```\n'), false);
+  assert.equal(importsAgentsMd('@docs/AGENTS.md\n@AGENTS.md.bak\nmail me@AGENTS.md\n'), false);
+});
+
+test('init: re-running on a CLAUDE.md that imports AGENTS.md takes out the section an older init appended', async () => {
+  const root = await repo();
+  const before = '# App\n\n@AGENTS.md\n\nUse pnpm.\n';
+  await fs.writeFile(path.join(root, 'CLAUDE.md'), before + section('.claude/skills/redline/SKILL.md'));   // what 0.11.3 wrote
+  const dry = await initRepo(root, { skill, dryRun: true });
+  assert.ok(dry.includes('✓ CLAUDE.md: removed the Redline section (it imports AGENTS.md, which has it)'));
+  assert.notEqual(await read(root, 'CLAUDE.md'), before);
+  await initRepo(root, { skill });
+  assert.equal(await read(root, 'CLAUDE.md'), before);
+});
+
+test('init: a hand-written Redline section next to the import is left alone and flagged', async () => {
+  const root = await repo();
+  const text = '# App\n\n@AGENTS.md\n\n## UI feedback (Redline)\n\nOur own words.\n';
+  await fs.writeFile(path.join(root, 'CLAUDE.md'), text);
+  const log = await initRepo(root, { skill });
+  assert.equal(await read(root, 'CLAUDE.md'), text);
+  assert.ok(log.some(l => l.startsWith('! CLAUDE.md imports AGENTS.md')));
 });

@@ -1,6 +1,6 @@
 # Using Redline
 
-Last updated: 2026-11-24 · Cap: 200 lines · The reviewer's features, coding agents and MCP, the note files, extending and embedding.
+Last updated: 2026-12-07 · Cap: 200 lines · The reviewer's features, coding agents and MCP, the note files, extending and embedding.
 
 Setup per framework: [FRAMEWORKS.md](FRAMEWORKS.md). Every option and its default: [OPTIONS.md](OPTIONS.md).
 
@@ -76,7 +76,7 @@ Redline isn't tied to one agent. The notes are plain markdown, and `npx redline 
 |---|---|
 | `.agents/skills/redline/SKILL.md` (always) | Agent Skills: Codex, Cursor, GitHub Copilot / VS Code, OpenCode, … |
 | a Redline section in `AGENTS.md` (always; created if missing) | Codex, Cursor, Copilot, Windsurf, Zed, Amp, Jules, Devin, Factory, … |
-| `.claude/skills/redline/SKILL.md` + a `CLAUDE.md` section pointing at it | Claude Code (the skill also shows up as `/redline`) |
+| `.claude/skills/redline/SKILL.md` + a `CLAUDE.md` section pointing at it (none when `CLAUDE.md` imports `@AGENTS.md`) | Claude Code (the skill also shows up as `/redline`) |
 | a `GEMINI.md` section + `.gemini/commands/redline.toml` | Gemini CLI (`/redline`) |
 | `.github/prompts/redline.prompt.md` | Copilot Chat in VS Code (`/redline`) |
 

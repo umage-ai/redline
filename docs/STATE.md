@@ -1,6 +1,6 @@
 # State
 
-Last updated: 2026-11-26 · Cap: 150 lines · Rewrite sections in place; this is a snapshot, not a log.
+Last updated: 2026-12-07 · Cap: 150 lines · Rewrite sections in place; this is a snapshot, not a log.
 
 ## Status
 
@@ -19,7 +19,7 @@ README and LICENSE. Later releases go through `.github/workflows/publish.yml` (T
 | Script injection, comment mode, app never sees clicks; the overlay never prints (hidden for print media) | ✅ | `overlay.spec.ts` |
 | Disabled controls pickable; autofocus doesn't eat mode keys | ✅ | `overlay.spec.ts` |
 | Monorepos: per-app notes in one root `.redline/`, `init` from any folder (D17) | ✅ | `test/unit/monorepo.test.ts`, `overlay.spec.ts` |
-| Any agent: `init` writes Agent Skills + AGENTS.md (+ Claude/Gemini/Copilot extras), asks first in a terminal, `--dry-run`; neutral copied prompt (D16) | ✅ | `test/unit/init.test.ts`, `overlay.spec.ts`, `npm run test:package` |
+| Any agent: `init` writes Agent Skills + AGENTS.md (+ Claude/Gemini/Copilot extras), asks first in a terminal, `--dry-run`; no CLAUDE.md section when it imports AGENTS.md; neutral copied prompt (D16) | ✅ | `test/unit/init.test.ts`, `overlay.spec.ts`, `npm run test:package` |
 | Open dropdowns/popovers survive the overlay: toolbar, picking, typing, Escape, hotkey (D14) | ✅ fixture menu; try in `examples/demo` (Export, ⋯, driver filter) | `overlay.spec.ts`; not yet tried against real Radix/Headless UI/MUI |
 | Parent / whole-page targeting | ✅ | `overlay.spec.ts` |
 | Text mode → diff note | ✅ | `overlay.spec.ts` |
