@@ -1,6 +1,6 @@
 # Learnings
 
-Last updated: 2026-11-26 · Cap: 200 lines · Format: `## L<n> — symptom` then Cause / Fix / Guard.
+Last updated: 2026-12-07 · Cap: 200 lines · Format: `## L<n> — symptom` then Cause / Fix / Guard.
 Prune entries whose cause is gone from the code.
 
 ## L1 — `net::ERR_INVALID_HTTP_RESPONSE` on every HTML page
@@ -186,3 +186,6 @@ Prune entries whose cause is gone from the code.
 
 ## L66 — Typing a prompt into the agent's CLI opened the question card as soon as it ran onto a second line
 - **Cause:** the screen reader (`parsePrompt`, D53) takes a `❯` row plus same-column lines above a key hint as a list without numbers (the trust dialog). Claude Code's auto-mode footer, "⏵⏵ auto mode on (shift+tab to cycle)", matched the hint pattern ("Tab to"), and a wrapped or multi-line prompt in the input box gave the extra rows. **Fix:** such a list counts only when nothing but blank lines sits between it and the hint (the input box has a rule and status lines below it). **Guard:** `agent-screen.test.ts` "…the input line is never a menu" (`claude-multiline-input`, a real 2.1.332 screen).
+
+## L67 — `npx redline init --help` ran init for real and wrote files without asking
+- **Cause:** the CLI read only the flags it knew and skipped the rest, so `--help` (and any typo) was dropped; outside a TTY, such as an agent's shell, init doesn't ask before writing. **Fix:** `src/cli-args.ts` lists each command's flags: `--help`/`-h` print the usage and exit 0 before anything runs, an unknown flag or command exits 1. **Guard:** `cli.test.ts`.

@@ -3,26 +3,20 @@
 //   Sets a repo up for Redline with any coding agent; see src/init.ts for what is written.
 // redline mcp [dir] [--url <dev server>] [--dir .redline]
 //   MCP server (stdio) with the notes as tools; see src/mcp.ts.
+// Flags are checked per command (src/cli-args.ts): --help/-h prints the usage, unknown flags exit 1.
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { BASELINE_AGENTS, detect, GUIDE, HARNESSES, initRepo, type Harness } from './init.ts';
+import { parseArgs } from './cli-args.ts';
 import { findRoot } from './server/root.ts';
 import { runMcp } from './mcp.ts';
 
-const [cmd = 'help', ...rest] = process.argv.slice(2);
-const args = rest.flatMap(a => (a.startsWith('--') && a.includes('=') ? a.split('=') : [a]));
-const flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : ''; };
-const VALUED = ['--agents', '--url', '--dir'];
-const given = path.resolve(args.find((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1])) ?? '.');
-
-// Notes live at the repo root (nearest .git), so the guide goes there too, even when run inside apps/web.
-const target = flag('--here') !== undefined ? given : findRoot(given);
-
 const USAGE = `Usage: redline init [dir] [--agents=<list>] [--here] [--claude-md] [--mcp] [--dry-run] [--yes]
        redline mcp [dir] [--url <dev server url>] [--dir .redline]
+       redline [init|mcp] --help   (or -h) print this and change nothing
 
 Always writes ${GUIDE} and an AGENTS.md section (Codex, Cursor, Copilot,
 Windsurf, Zed, Amp, Jules, OpenCode, …) and gitignores .redline/.
@@ -43,6 +37,16 @@ In a monorepo, run it anywhere: it installs at the repo root (nearest .git), whe
 redline mcp serves the notes to agents as MCP tools (list_notes, get_note, update_note). It uses the
 running dev server (found via .redline/servers.json, or --url), so any note store works; with none
 running it reads and writes .redline/ directly.`;
+
+const parsed = parseArgs(process.argv.slice(2));
+if (parsed.kind === 'help') { console.log(USAGE); process.exit(0); }
+if (parsed.kind === 'error') { console.error(`${parsed.message}\n\n${USAGE}`); process.exit(1); }
+const { cmd, flags } = parsed;
+const flag = (name: string) => flags.get(name);
+const given = path.resolve(parsed.dir ?? '.');
+
+// Notes live at the repo root (nearest .git), so the guide goes there too, even when run inside apps/web.
+const target = flag('--here') !== undefined ? given : findRoot(given);
 
 async function init() {
   const list = flag('--agents');
@@ -91,5 +95,4 @@ async function mcp() {
 }
 
 if (cmd === 'init') await init();
-else if (cmd === 'mcp') await mcp();
-else console.log(USAGE);
+else await mcp();
