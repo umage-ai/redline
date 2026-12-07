@@ -5,7 +5,7 @@
 //   AGENTS.md                         a short Redline section: Codex, Cursor, Copilot, Windsurf, Zed, Amp, Jules, …
 //   .gitignore                        .redline/
 // Per harness, when detected or asked for with --agents:
-//   claude   .claude/skills/redline/SKILL.md, a CLAUDE.md section
+//   claude   .claude/skills/redline/SKILL.md (a short pointer to the .agents copy), a CLAUDE.md section
 //   gemini   a GEMINI.md section, .gemini/commands/redline.toml (/redline)
 //   copilot  .github/prompts/redline.prompt.md (/redline in VS Code chat)
 // With --mcp, the `redline mcp` server (D22) is registered too: .mcp.json (Claude Code and
@@ -25,7 +25,7 @@ const CLAUDE_GUIDE = '.claude/skills/redline/SKILL.md';
 export const GUIDE_PATHS = [GUIDE, CLAUDE_GUIDE, '.github/skills/redline/SKILL.md'];
 
 const HEADING = '## UI feedback (Redline)';
-/** The section for AGENTS.md and friends; CLAUDE.md's points at the copy Claude Code loads. */
+/** The section for AGENTS.md and friends (and CLAUDE.md, which used to point at Claude's own copy). */
 export const section = (guide = GUIDE) => `
 ${HEADING}
 
@@ -33,6 +33,22 @@ In dev, a reviewer pins comments, sketches and text changes on the running UI (A
 They are saved under \`.redline/\` (gitignored): start at \`.redline/INDEX.md\`, then \`.redline/pages/*.md\`.
 To apply them, follow \`${guide}\` (the \`redline\` skill).
 `;
+
+/**
+ * What goes in .claude/skills/redline/SKILL.md: the skill's own frontmatter, so Claude Code lists and
+ * triggers it as before, and a body that sends Claude to the one full copy in .agents/skills (D16).
+ */
+export function claudeSkill(skill: string): string {
+  const front = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(skill)?.[0] ?? '---\nname: redline\n---\n';
+  return `${front}
+# Applying Redline UI feedback
+
+The full instructions are in \`${GUIDE}\` at the repo root, shared with the other coding agents.
+Read that file now and follow it.
+
+\`redline init\` wrote this pointer so the repo keeps one copy of the skill. Re-run it after upgrading.
+`;
+}
 
 const TASK = `Work through the open Redline UI feedback in .redline/INDEX.md. Follow ${GUIDE}.`;
 
@@ -105,10 +121,10 @@ export async function initRepo(root: string, opts: InitOptions): Promise<string[
 
   const create = opts.createMissing ?? false;
   if (harnesses.includes('claude')) {
-    await write(CLAUDE_GUIDE, opts.skill);
+    await write(CLAUDE_GUIDE, claudeSkill(opts.skill));
     // A new CLAUDE.md just imports AGENTS.md (which has the section), so there's one place to edit.
     if (!existsSync(path.join(root, 'CLAUDE.md')) && create) await write('CLAUDE.md', '# Project notes\n\n@AGENTS.md\n');
-    else await addSection('CLAUDE.md', null, CLAUDE_GUIDE);
+    else await addSection('CLAUDE.md', null);
   }
   if (harnesses.includes('gemini')) {
     await addSection('GEMINI.md', create ? '# Project notes\n' : null);
