@@ -5,7 +5,7 @@
 //   AGENTS.md                         a short Redline section: Codex, Cursor, Copilot, Windsurf, Zed, Amp, Jules, …
 //   .gitignore                        .redline/
 // Per harness, when detected or asked for with --agents:
-//   claude   .claude/skills/redline/SKILL.md, a CLAUDE.md section
+//   claude   .claude/skills/redline/SKILL.md, a CLAUDE.md section (none when CLAUDE.md imports AGENTS.md)
 //   gemini   a GEMINI.md section, .gemini/commands/redline.toml (/redline)
 //   copilot  .github/prompts/redline.prompt.md (/redline in VS Code chat)
 // With --mcp, the `redline mcp` server (D22) is registered too: .mcp.json (Claude Code and
@@ -33,6 +33,10 @@ In dev, a reviewer pins comments, sketches and text changes on the running UI (A
 They are saved under \`.redline/\` (gitignored): start at \`.redline/INDEX.md\`, then \`.redline/pages/*.md\`.
 To apply them, follow \`${guide}\` (the \`redline\` skill).
 `;
+
+/** Whether a CLAUDE.md pulls AGENTS.md in with Claude Code's `@path` import (`@AGENTS.md`, `@./AGENTS.md`). */
+export const importsAgentsMd = (claudeMd: string) =>
+  claudeMd.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '').split('\n').some(l => /(^|\s)@(\.\/)?AGENTS\.md(?=\s|$)/.test(l));
 
 const TASK = `Work through the open Redline UI feedback in .redline/INDEX.md. Follow ${GUIDE}.`;
 
@@ -93,6 +97,18 @@ export async function initRepo(root: string, opts: InitOptions): Promise<string[
     }
   };
 
+  /** CLAUDE.md that imports AGENTS.md already gets the section from there: add none, and take out the copy older inits added. */
+  const dropSection = async (file: string) => {
+    const abs = path.join(root, file);
+    const text = await fs.readFile(abs, 'utf8');
+    const ours = [section(CLAUDE_GUIDE), section(GUIDE)].find(s => text.includes(s));
+    if (ours) {
+      await put(abs, text.replace(ours, ''));
+      log.push(`✓ ${file}: removed the Redline section (it imports AGENTS.md, which has it)`);
+    } else if (text.includes(HEADING)) log.push(`! ${file} imports AGENTS.md and has its own Redline section too; remove one of them by hand`);
+    else log.push(`· ${file} imports AGENTS.md, which has the Redline section`);
+  };
+
   await write(GUIDE, opts.skill);
   await addSection('AGENTS.md', '# AGENTS.md\n');
 
@@ -107,7 +123,9 @@ export async function initRepo(root: string, opts: InitOptions): Promise<string[
   if (harnesses.includes('claude')) {
     await write(CLAUDE_GUIDE, opts.skill);
     // A new CLAUDE.md just imports AGENTS.md (which has the section), so there's one place to edit.
-    if (!existsSync(path.join(root, 'CLAUDE.md')) && create) await write('CLAUDE.md', '# Project notes\n\n@AGENTS.md\n');
+    const claudeMd = path.join(root, 'CLAUDE.md');
+    if (!existsSync(claudeMd) && create) await write('CLAUDE.md', '# Project notes\n\n@AGENTS.md\n');
+    else if (existsSync(claudeMd) && importsAgentsMd(await fs.readFile(claudeMd, 'utf8'))) await dropSection('CLAUDE.md');
     else await addSection('CLAUDE.md', null, CLAUDE_GUIDE);
   }
   if (harnesses.includes('gemini')) {
